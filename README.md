@@ -40,7 +40,7 @@ Each type is generated from a seed, checked before it is shown, and has five lev
 | Lühimälu | Remember a short row of pictures, what disappeared, or which ones were animals. |
 | Kuula ja tee | Listen, then colour or circle. |
 | Arvupüramiid | Three-level addition pyramids, then a four-level one. Every puzzle is unique and can be filled one box at a time, including by subtracting. |
-| Sudoku | 2×2 picture sudoku, then 4×4 with pictures or the numbers 1–4, including the 2×2 blocks. Only puzzles that can be solved by looking at a row, column or block are kept. |
+| Sudoku | Classic 4×4 sudoku: digits 1–4, four 2×2 boxes. Every puzzle has one solution. Level 1 leaves only one or two gaps in each row. |
 | Sõnaloogika | Who is taller, and who has which hat or stands where, from a few spoken clues. |
 | Labürint | A wide path home, then paths that stay on even numbers or on circles. |
 | Peegelpilt | Choose the half that continues a picture across a bold vertical line, then the whole mirrored picture. |
@@ -69,6 +69,6 @@ In the repository on GitHub:
 
 The address will look like `https://<user>.github.io/<repository>/`. Paths are relative, so a project site works without a build step.
 
-The service worker cache is named `nuputaja-v5`. Raise that name in `sw.js` when you ship a change you want already-installed phones to pick up. Pages also loads HTML from the network first, so an open online phone gets the new page and then the new files.
+The service worker cache is named `nuputaja-v6`. Raise that name in `sw.js` when you ship a change you want already-installed phones to pick up. Pages also loads HTML from the network first, so an open online phone gets the new page and then the new files.
 
 A private repository may need GitHub Pages enabled for private sites (this depends on the account plan). The workflow does not change repository settings for you.

@@ -437,7 +437,10 @@ function playView() {
     const hint = document.createElement("button");
     hint.className = "btn";
     hint.textContent = tx("hint", L());
-    hint.addEventListener("click", () => showNote(item.puzzle.hint, "help"));
+    hint.addEventListener("click", () => {
+      const extra = mounted && mounted.showHint ? mounted.showHint() : null;
+      showNote(extra || item.puzzle.hint, "help");
+    });
     actions.append(hint);
   }
   const done = document.createElement("button");
@@ -588,6 +591,7 @@ function submit(answer) {
     return;
   }
   misses += 1;
+  if (mounted && mounted.markWrong) mounted.markWrong();
   showNote(misses >= 2 ? item.puzzle.nudge : item.puzzle.hint, "help");
   if (misses >= 2 && mounted?.revealStep) mounted.revealStep();
   if (misses >= 3) offerSkip();
@@ -678,7 +682,10 @@ function progressSpeech(item) {
 function speechText(puzzle) {
   const lang = L();
   let body;
-  if (puzzle.clues) {
+  const spokenClues = Array.isArray(puzzle.clues)
+    && puzzle.clues.length > 0
+    && puzzle.clues.every((clue) => clue && typeof clue[lang] === "string");
+  if (spokenClues) {
     body = `${puzzle.clues.map((c) => c[lang]).join(" ")} ${puzzle.question ? puzzle.question[lang] : ""}`;
   } else if (puzzle.say) body = puzzle.say[lang];
   else if (puzzle.text) body = `${puzzle.prompt[lang]} ${puzzle.text[lang]}`;

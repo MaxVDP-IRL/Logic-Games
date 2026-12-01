@@ -1,4 +1,4 @@
-const VERSION = "nuputaja-v5";
+const VERSION = "nuputaja-v6";
 
 const ASSETS = [
   "./",
