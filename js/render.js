@@ -1,5 +1,6 @@
 import { icon, shapeSvg, coinSvg, clockSvg, childSvg, stickSvg, oddPicture, artSrc } from "./icons.js";
 import { nextStep } from "./puzzles/pyramid.js";
+import { findHint } from "./puzzles/sudoku.js";
 import { tx } from "./i18n.js";
 
 const HEX = { ink: "#1c1915", red: "#c44536", blue: "#2f6fad", gold: "#c49214", green: "#2f7d4a" };
@@ -31,6 +32,8 @@ export function mount(host, puzzle, ctx) {
   return {
     getAnswer: () => handle.getAnswer(),
     revealStep: () => handle.revealStep && handle.revealStep(),
+    showHint: () => (handle.showHint ? handle.showHint() : null),
+    markWrong: () => handle.markWrong && handle.markWrong(),
     setLang(lang) {
       api.lang = lang;
       host.querySelectorAll("[data-et]").forEach((node) => {
@@ -856,80 +859,133 @@ const VIEWS = {
   sudoku(host, puzzle, api) {
     const grid = puzzle.clues.map((row) => row.slice());
     if (api.mode === "example") {
-      puzzle.solution.forEach((row, r) => row.forEach((v, c) => { grid[r][c] = v; }));
+      puzzle.solution.forEach((row, r) => row.forEach((value, c) => { grid[r][c] = value; }));
     } else if (api.mode === "guided") {
       const empties = [];
-      grid.forEach((row, r) => row.forEach((v, c) => { if (v == null) empties.push([r, c]); }));
+      grid.forEach((row, r) => row.forEach((value, c) => { if (value == null) empties.push([r, c]); }));
       if (empties.length > 1) {
         const [r, c] = empties[0];
         grid[r][c] = puzzle.solution[r][c];
       }
     }
-    let current = findEmpty(grid);
-    let armed = puzzle.symbols[0].id;
+    let current = firstOpen();
+    let hinted = null;
+    let showWrong = false;
+    const wrap = el("div", "sudoku-wrap");
     const board = el("div", "sudoku");
-    const size = puzzle.size;
-    const px = size === 2 ? 96 : 68;
-    board.style.gridTemplateColumns = `repeat(${size}, ${px}px)`;
     const buttons = [];
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        const b = el("button", "cell");
-        b.type = "button";
-        b.style.width = `${px}px`;
-        b.style.height = `${px}px`;
-        if (puzzle.regions) {
-          if (c % 2 === 1) b.classList.add("b-r");
-          if (r % 2 === 1) b.classList.add("b-b");
-          if (c % 2 === 0) b.classList.add("b-l");
-          if (r % 2 === 0) b.classList.add("b-t");
-        } else {
-          b.style.borderWidth = "2px";
+    for (let br = 0; br < 2; br++) {
+      for (let bc = 0; bc < 2; bc++) {
+        const box = el("div", "box");
+        for (let i = 0; i < 2; i++) {
+          for (let j = 0; j < 2; j++) {
+            const r = br * 2 + i;
+            const c = bc * 2 + j;
+            const b = el("button", "cell");
+            b.type = "button";
+            const given = puzzle.clues[r][c] != null;
+            if (given || api.mode === "example") b.disabled = true;
+            b.addEventListener("click", () => {
+              if (given || api.mode === "example") return;
+              if (current && current.r === r && current.c === c) {
+                const value = grid[r][c];
+                write(r, c, value == null ? 1 : value >= 4 ? null : value + 1);
+                return;
+              }
+              current = { r, c };
+              paint();
+            });
+            buttons.push({ r, c, b });
+            box.append(b);
+          }
         }
-        const given = puzzle.clues[r][c] != null;
-        if (given || api.mode === "example") b.disabled = true;
-        b.addEventListener("click", () => {
-          if (given || api.mode === "example") return;
-          current = { r, c };
-          grid[r][c] = armed;
-          paint();
-        });
-        buttons.push({ r, c, b });
-        board.append(b);
+        board.append(box);
       }
     }
-    host.append(board);
-    const bank = el("div", "bank");
-    puzzle.symbols.forEach((sym) => {
-      const b = el("button", "token");
-      b.type = "button";
-      b.innerHTML = sym.icon ? icon(sym.icon, { size: 48 }) : sym.text;
-      b.addEventListener("click", () => { armed = sym.id; bank.querySelectorAll(".token").forEach((n) => n.classList.remove("selected")); b.classList.add("selected"); });
-      if (sym.id === armed) b.classList.add("selected");
-      bank.append(b);
-    });
-    if (api.mode !== "example") host.append(bank);
+    wrap.append(board);
+    if (api.mode !== "example") {
+      const pad = el("div", "sudoku-pad");
+      for (const digit of [1, 2, 3, 4]) {
+        const b = el("button", "num", String(digit));
+        b.type = "button";
+        b.setAttribute("aria-label", String(digit));
+        b.addEventListener("click", () => place(digit));
+        pad.append(b);
+      }
+      const clear = el("button", "clear");
+      clear.type = "button";
+      t(clear, tx("clear", "et"), tx("clear", "en"), api.lang);
+      clear.addEventListener("click", () => place(null));
+      pad.append(clear);
+      wrap.append(pad);
+    }
+    host.append(wrap);
+    function firstOpen() {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (puzzle.clues[r][c] == null && grid[r][c] == null) return { r, c };
+        }
+      }
+      return null;
+    }
+    function logicGrid() {
+      return puzzle.solution.map((row, r) => row.map((value, c) => {
+        if (puzzle.clues[r][c] != null) return puzzle.clues[r][c];
+        return grid[r][c] === value ? value : null;
+      }));
+    }
+    function write(r, c, value) {
+      grid[r][c] = value;
+      if (hinted && hinted.r === r && hinted.c === c) hinted = null;
+      paint();
+    }
+    function place(value) {
+      if (api.mode === "example" || !current) return;
+      if (puzzle.clues[current.r][current.c] != null) return;
+      write(current.r, current.c, value);
+    }
     function paint() {
       buttons.forEach(({ r, c, b }) => {
-        const v = grid[r][c];
-        const sym = puzzle.symbols.find((s) => s.id === v);
-        b.innerHTML = !sym ? "" : sym.icon ? icon(sym.icon, { size: size === 2 ? 56 : 40 }) : sym.text;
-        b.classList.toggle("selected", current && current.r === r && (current.c === c || current.i === c));
+        const value = grid[r][c];
+        const given = puzzle.clues[r][c] != null;
+        b.textContent = value == null ? "" : String(value);
+        b.classList.toggle("given", given);
+        b.classList.toggle("entry", !given && value != null);
+        b.classList.toggle("empty", value == null);
+        b.classList.toggle("selected", Boolean(current && current.r === r && current.c === c && !given));
+        b.classList.toggle("hinted", Boolean(hinted && hinted.r === r && hinted.c === c));
+        const wrong = showWrong && !given && value != null && value !== puzzle.solution[r][c];
+        b.classList.toggle("wrong", wrong);
+        const emptyWord = api.lang === "en" ? "empty" : "tühi";
+        b.setAttribute("aria-label", value == null ? emptyWord : String(value));
       });
     }
     paint();
     return {
       getAnswer: () => grid,
+      setLang(lang) {
+        api.lang = lang;
+        paint();
+      },
+      showHint() {
+        const hint = findHint(logicGrid());
+        hinted = hint ? { r: hint.r, c: hint.c } : null;
+        if (hint && puzzle.clues[hint.r][hint.c] == null) current = { r: hint.r, c: hint.c };
+        paint();
+        return hint ? { et: hint.et, en: hint.en } : null;
+      },
+      markWrong() {
+        showWrong = true;
+        paint();
+      },
       revealStep() {
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c < size; c++) {
-            if (grid[r][c] == null) {
-              grid[r][c] = puzzle.solution[r][c];
-              paint();
-              return;
-            }
-          }
-        }
+        const hint = findHint(logicGrid());
+        const spot = hint || firstOpen();
+        if (!spot) return;
+        grid[spot.r][spot.c] = puzzle.solution[spot.r][spot.c];
+        hinted = null;
+        current = firstOpen();
+        paint();
       },
     };
   },

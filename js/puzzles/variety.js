@@ -63,10 +63,7 @@ export function feelKey(puzzle) {
     return `lis:${puzzle.steps.map((s) => `${s.id}:${s.color || ""}:${s.circle ? "o" : ""}`).join(",")}`;
   }
   if (t === "pyramid") return `pyr:${JSON.stringify(puzzle.rows)}:${JSON.stringify(puzzle.given)}`;
-  if (t === "sudoku") {
-    const icons = (puzzle.symbols || []).map((s) => s.icon || s.text).join(",");
-    return `sud:${JSON.stringify(puzzle.clues)}:${icons}`;
-  }
+  if (t === "sudoku") return `sud:${JSON.stringify(puzzle.clues)}`;
   if (t === "wordlogic") {
     const clues = (puzzle.clues || []).map((c) => c.et).join("|");
     const ask = puzzle.question ? puzzle.question.et : "";
